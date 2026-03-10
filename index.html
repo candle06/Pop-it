@@ -21,12 +21,33 @@ select,input,button{
 canvas{
   background:#1e1e1e;
   border-radius:10px;
+  margin-bottom:20px;
+}
+table{
+  width:100%;
+  border-collapse:collapse;
+  background:#1e1e1e;
+}
+th,td{
+  padding:8px;
+  text-align:center;
+  border-bottom:1px solid #333;
+}
+th{
+  background:#222;
+}
+.up{ color:#00ff88; font-weight:bold; }
+.down{ color:#ff4444; font-weight:bold; }
+.flat{ color:#aaa; }
+.latest{
+  background:#1a2f1f;
+  font-weight:bold;
 }
 </style>
 </head>
 <body>
 
-<h2>📈 템 시세 차트 (3/10 기본 세팅 포함)</h2>
+<h2>📈 템 시세 차트</h2>
 
 <select id="itemSelect"></select>
 <input type="date" id="date">
@@ -35,6 +56,19 @@ canvas{
 
 <br><br>
 <canvas id="chart"></canvas>
+
+<h3>📋 시세 기록표</h3>
+<table>
+<thead>
+<tr>
+<th>날짜</th>
+<th>가격</th>
+<th>등락</th>
+<th>등락률</th>
+</tr>
+</thead>
+<tbody id="dataTable"></tbody>
+</table>
 
 <script>
 const baseDate = "2026-03-10";
@@ -52,20 +86,14 @@ const basePrices = {
 };
 
 const items = Object.keys(basePrices);
-
 let storage = JSON.parse(localStorage.getItem("marketData")) || {};
 
 items.forEach(item=>{
   if(!storage[item]) storage[item] = [];
 
-  // 🔥 3/10 데이터가 없으면 강제 추가
   const hasBase = storage[item].some(d => d.date === baseDate);
-
   if(!hasBase && basePrices[item] !== null){
-    storage[item].push({
-      date: baseDate,
-      price: basePrices[item]
-    });
+    storage[item].push({ date: baseDate, price: basePrices[item] });
   }
 
   let opt = document.createElement("option");
@@ -86,7 +114,7 @@ let chart = new Chart(ctx,{
       label:'',
       data:[],
       borderWidth:2,
-      tension:0.15,
+      tension:0.2,
       pointRadius:3
     }]
   },
@@ -94,20 +122,13 @@ let chart = new Chart(ctx,{
     responsive:true,
     plugins:{
       zoom:{
-        zoom:{
-          wheel:{enabled:true},
-          pinch:{enabled:true},
-          mode:'x'
-        },
-        pan:{
-          enabled:true,
-          mode:'x'
-        }
+        zoom:{ wheel:{enabled:true}, pinch:{enabled:true}, mode:'x' },
+        pan:{ enabled:true, mode:'x' }
       }
     },
     scales:{
-      x:{ticks:{color:'white'}},
-      y:{ticks:{color:'white'}}
+      x:{ ticks:{color:'white'} },
+      y:{ ticks:{color:'white'} }
     }
   }
 });
@@ -124,7 +145,7 @@ function loadChart(){
 
   if(data.length>1){
     chart.data.datasets[0].borderColor =
-      data[data.length-1].price >= data[0].price
+      data[data.length-1].price >= data[data.length-2].price
       ? "#00ff88"
       : "#ff4444";
   }else{
@@ -132,6 +153,44 @@ function loadChart(){
   }
 
   chart.update();
+  updateTable(data);
+}
+
+function updateTable(data){
+  const table = document.getElementById("dataTable");
+  table.innerHTML = "";
+
+  const sorted = [...data].sort((a,b)=>new Date(b.date)-new Date(a.date));
+
+  sorted.forEach((d,i)=>{
+    let diff = "";
+    let percent = "";
+    let className = "flat";
+
+    const originalIndex = data.findIndex(x=>x.date===d.date);
+
+    if(originalIndex > 0){
+      const prev = Number(data[originalIndex-1].price);
+      const current = Number(d.price);
+      const change = current - prev;
+      const rate = ((change/prev)*100).toFixed(2);
+
+      diff = (change>0?"+":"")+change.toFixed(2);
+      percent = (change>0?"+":"")+rate+"%";
+
+      if(change>0) className="up";
+      else if(change<0) className="down";
+    }
+
+    table.innerHTML += `
+      <tr class="${i===0 ? 'latest':''}">
+        <td>${d.date}</td>
+        <td>${d.price}</td>
+        <td class="${className}">${diff}</td>
+        <td class="${className}">${percent}</td>
+      </tr>
+    `;
+  });
 }
 
 function addPrice(){
