@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>템 시세 차트</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1"></script>
+
+<style>
+body{
+  background:#111;
+  color:white;
+  font-family:sans-serif;
+  padding:20px;
+}
+select,input,button{
+  padding:8px;
+  margin:5px;
+}
+canvas{
+  background:#1e1e1e;
+  border-radius:10px;
+}
+</style>
+</head>
+<body>
+
+<h2>📈 템 시세 차트 (3/10 기본 세팅 포함)</h2>
+
+<select id="itemSelect"></select>
+<input type="date" id="date">
+<input type="number" step="0.01" id="price" placeholder="시세 입력">
+<button onclick="addPrice()">기록</button>
+
+<br><br>
+<canvas id="chart"></canvas>
+
+<script>
+const baseDate = "2026-03-10";
+
+const basePrices = {
+  "부품A": null,
+  "부품B": 2.0,
+  "번개": 13,
+  "도끼": 4,
+  "보름": 0.15,
+  "송편": 0.09,
+  "한우": 0.5,
+  "마초": 0.08,
+  "미고": 0.07
+};
+
+const items = Object.keys(basePrices);
+
+let storage = JSON.parse(localStorage.getItem("marketData")) || {};
+
+items.forEach(item=>{
+  if(!storage[item]) storage[item] = [];
+
+  // 🔥 3/10 데이터가 없으면 강제 추가
+  const hasBase = storage[item].some(d => d.date === baseDate);
+
+  if(!hasBase && basePrices[item] !== null){
+    storage[item].push({
+      date: baseDate,
+      price: basePrices[item]
+    });
+  }
+
+  let opt = document.createElement("option");
+  opt.value=item;
+  opt.text=item;
+  document.getElementById("itemSelect").appendChild(opt);
+});
+
+localStorage.setItem("marketData",JSON.stringify(storage));
+
+let ctx = document.getElementById('chart').getContext('2d');
+
+let chart = new Chart(ctx,{
+  type:'line',
+  data:{
+    labels:[],
+    datasets:[{
+      label:'',
+      data:[],
+      borderWidth:2,
+      tension:0.15,
+      pointRadius:3
+    }]
+  },
+  options:{
+    responsive:true,
+    plugins:{
+      zoom:{
+        zoom:{
+          wheel:{enabled:true},
+          pinch:{enabled:true},
+          mode:'x'
+        },
+        pan:{
+          enabled:true,
+          mode:'x'
+        }
+      }
+    },
+    scales:{
+      x:{ticks:{color:'white'}},
+      y:{ticks:{color:'white'}}
+    }
+  }
+});
+
+function loadChart(){
+  const item = document.getElementById("itemSelect").value;
+  let data = storage[item];
+
+  data.sort((a,b)=>new Date(a.date)-new Date(b.date));
+
+  chart.data.labels = data.map(d=>d.date);
+  chart.data.datasets[0].data = data.map(d=>Number(d.price));
+  chart.data.datasets[0].label = item+" 시세";
+
+  if(data.length>1){
+    chart.data.datasets[0].borderColor =
+      data[data.length-1].price >= data[0].price
+      ? "#00ff88"
+      : "#ff4444";
+  }else{
+    chart.data.datasets[0].borderColor = "#00aaff";
+  }
+
+  chart.update();
+}
+
+function addPrice(){
+  const item = document.getElementById("itemSelect").value;
+  const date = document.getElementById("date").value;
+  const price = document.getElementById("price").value;
+
+  if(!date || !price){
+    alert("날짜랑 시세 입력해");
+    return;
+  }
+
+  storage[item].push({date,price});
+  localStorage.setItem("marketData",JSON.stringify(storage));
+  loadChart();
+}
+
+document.getElementById("itemSelect").addEventListener("change",loadChart);
+
+loadChart();
+</script>
+
+</body>
+</html>
